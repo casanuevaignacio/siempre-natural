@@ -46,6 +46,10 @@ class WholesalePriceSerializer(serializers.ModelSerializer):
         source="product.category.name",
         read_only=True,
     )
+    category_slug = serializers.CharField(
+        source="product.category.slug",
+        read_only=True,
+    )
     category_sort_order = serializers.IntegerField(
         source="product.category.sort_order",
         read_only=True,
@@ -60,6 +64,7 @@ class WholesalePriceSerializer(serializers.ModelSerializer):
             "id",
             "product_name",
             "category_name",
+            "category_slug",
             "category_sort_order",
             "price_list",
             "price",

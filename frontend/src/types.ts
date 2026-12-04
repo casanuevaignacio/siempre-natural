@@ -41,6 +41,7 @@ export interface WholesalePrice {
   id: number;
   product_name: string;
   category_name: string;
+  category_slug: string;
   category_sort_order: number;
   price_list: string;
   price: string | null;

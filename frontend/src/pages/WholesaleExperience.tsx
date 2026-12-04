@@ -6,6 +6,7 @@ import {
   fetchWholesalePrices,
   formatCLP,
 } from "../api";
+import { sortCategories } from "../categoryOrder";
 import type {
   StoreConfig,
   WholesaleOrderRequest,
@@ -29,37 +30,6 @@ const spanishCollator = new Intl.Collator("es-CL", {
   numeric: true,
   sensitivity: "base",
 });
-const priorityCategories = [
-  "cereales",
-  "frutos secos",
-  "semillas",
-  "frutos semi secos",
-  "frutos semisecos",
-  "harinas",
-  "legumbres",
-];
-const categoryPriority = new Map(
-  priorityCategories.map((category, index) => [category, index]),
-);
-
-function normalizedCategory(name: string) {
-  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es");
-}
-
-function compareCategories(
-  leftName: string,
-  leftOrder: number,
-  rightName: string,
-  rightOrder: number,
-) {
-  const leftPriority = categoryPriority.get(normalizedCategory(leftName)) ?? priorityCategories.length;
-  const rightPriority = categoryPriority.get(normalizedCategory(rightName)) ?? priorityCategories.length;
-  return (
-    leftPriority - rightPriority ||
-    leftOrder - rightOrder ||
-    spanishCollator.compare(leftName, rightName)
-  );
-}
 
 function purchaseOptions(item: WholesalePrice): PurchaseOption[] {
   const options: PurchaseOption[] = [];
@@ -169,16 +139,21 @@ export function WholesaleExperience() {
   }, []);
 
   const categories = useMemo(() => {
-    const seen = new Map<string, number>();
+    const seen = new Map<string, { name: string; slug: string }>();
     prices.forEach((item) => {
-      if (!seen.has(item.category_name)) {
-        seen.set(item.category_name, item.category_sort_order);
+      if (!seen.has(item.category_slug)) {
+        seen.set(item.category_slug, {
+          name: item.category_name,
+          slug: item.category_slug,
+        });
       }
     });
-    return [...seen.entries()].sort(([leftName, leftOrder], [rightName, rightOrder]) =>
-      compareCategories(leftName, leftOrder, rightName, rightOrder),
-    );
+    return sortCategories([...seen.values()]);
   }, [prices]);
+  const categoryOrder = useMemo(
+    () => new Map(categories.map((category, index) => [category.slug, index])),
+    [categories],
+  );
 
   const visiblePrices = useMemo(
     () =>
@@ -187,21 +162,16 @@ export function WholesaleExperience() {
           const matchesSearch = `${item.product_name} ${item.category_name}`
             .toLocaleLowerCase("es")
             .includes(search.trim().toLocaleLowerCase("es"));
-          return matchesSearch && (!categoryFilter || item.category_name === categoryFilter);
+          return matchesSearch && (!categoryFilter || item.category_slug === categoryFilter);
         })
         .slice()
         .sort(
           (left, right) =>
-            compareCategories(
-              left.category_name,
-              left.category_sort_order,
-              right.category_name,
-              right.category_sort_order,
-            ) ||
-            spanishCollator.compare(left.category_name, right.category_name) ||
+            (categoryOrder.get(left.category_slug) ?? Number.MAX_SAFE_INTEGER) -
+              (categoryOrder.get(right.category_slug) ?? Number.MAX_SAFE_INTEGER) ||
             spanishCollator.compare(left.product_name, right.product_name),
         ),
-    [prices, search, categoryFilter],
+    [prices, search, categoryFilter, categoryOrder],
   );
 
   const groups = useMemo(() => {
@@ -342,8 +312,8 @@ export function WholesaleExperience() {
                 <span className="sr-only">Filtrar por categoría</span>
                 <select onChange={(event) => setCategoryFilter(event.target.value)} value={categoryFilter}>
                   <option value="">Todas las categorías</option>
-                  {categories.map(([category]) => (
-                    <option key={category} value={category}>{category}</option>
+                  {categories.map((category) => (
+                    <option key={category.slug} value={category.slug}>{category.name}</option>
                   ))}
                 </select>
               </label>

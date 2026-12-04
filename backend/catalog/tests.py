@@ -500,6 +500,7 @@ class PublicWholesaleApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]["product_name"], "Almendras enteras")
+        self.assertEqual(response.data[0]["category_slug"], "frutos-secos")
         self.assertEqual(response.data[0]["price"], "12500")
         self.assertFalse(session_response.data["is_authenticated"])
         self.assertFalse(session_response.data["is_wholesale_customer"])

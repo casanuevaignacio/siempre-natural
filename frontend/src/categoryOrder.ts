@@ -16,7 +16,9 @@ const spanishCollator = new Intl.Collator("es-CL", {
   sensitivity: "base",
 });
 
-export function sortCategories(categories: Category[]): Category[] {
+export function sortCategories<T extends Pick<Category, "name" | "slug">>(
+  categories: T[],
+): T[] {
   return categories.slice().sort((left, right) => {
     const leftOrder = featuredCategoryOrder.get(left.slug);
     const rightOrder = featuredCategoryOrder.get(right.slug);
