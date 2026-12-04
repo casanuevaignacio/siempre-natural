@@ -19,6 +19,37 @@ const spanishCollator = new Intl.Collator("es-CL", {
   numeric: true,
   sensitivity: "base",
 });
+const priorityCategories = [
+  "cereales",
+  "frutos secos",
+  "semillas",
+  "frutos semi secos",
+  "frutos semisecos",
+  "harinas",
+  "legumbres",
+];
+const categoryPriority = new Map(
+  priorityCategories.map((category, index) => [category, index]),
+);
+
+function normalizedCategory(name: string) {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es");
+}
+
+function compareCategories(
+  leftName: string,
+  leftOrder: number,
+  rightName: string,
+  rightOrder: number,
+) {
+  const leftPriority = categoryPriority.get(normalizedCategory(leftName)) ?? priorityCategories.length;
+  const rightPriority = categoryPriority.get(normalizedCategory(rightName)) ?? priorityCategories.length;
+  return (
+    leftPriority - rightPriority ||
+    leftOrder - rightOrder ||
+    spanishCollator.compare(leftName, rightName)
+  );
+}
 
 function purchaseOptions(item: WholesalePrice): PurchaseOption[] {
   const options: PurchaseOption[] = [];
@@ -91,9 +122,8 @@ export function WholesaleExperience() {
         seen.set(item.category_name, item.category_sort_order);
       }
     });
-    return [...seen.entries()].sort(
-      ([leftName, leftOrder], [rightName, rightOrder]) =>
-        leftOrder - rightOrder || spanishCollator.compare(leftName, rightName),
+    return [...seen.entries()].sort(([leftName, leftOrder], [rightName, rightOrder]) =>
+      compareCategories(leftName, leftOrder, rightName, rightOrder),
     );
   }, [prices]);
 
@@ -109,7 +139,12 @@ export function WholesaleExperience() {
         .slice()
         .sort(
           (left, right) =>
-            left.category_sort_order - right.category_sort_order ||
+            compareCategories(
+              left.category_name,
+              left.category_sort_order,
+              right.category_name,
+              right.category_sort_order,
+            ) ||
             spanishCollator.compare(left.category_name, right.category_name) ||
             spanishCollator.compare(left.product_name, right.product_name),
         ),
