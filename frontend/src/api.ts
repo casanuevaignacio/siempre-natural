@@ -247,3 +247,35 @@ export function minimumQuantity(product: Product): number {
   if (product.sale_unit === "unit") return 1;
   return 50;
 }
+
+export function gramsForAmount(product: Product, amount: number): number {
+  if (
+    product.sale_unit !== "kg" ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0
+  ) {
+    return 0;
+  }
+
+  const budget = BigInt(amount);
+  const maximumOrderGrams = 2_147_483_647n;
+  const kilogramsPrice = BigInt(product.price);
+  const kilogramGrams = (budget * 1000n) / kilogramsPrice;
+  let grams = 0n;
+
+  if (product.price_250g) {
+    const quarterKilogramGrams =
+      (budget * 250n) / BigInt(product.price_250g);
+    if (quarterKilogramGrams >= 50n) {
+      grams = quarterKilogramGrams < 999n ? quarterKilogramGrams : 999n;
+    }
+    if (kilogramGrams >= 1000n && kilogramGrams > grams) {
+      grams = kilogramGrams;
+    }
+  } else {
+    grams = kilogramGrams;
+  }
+
+  if (grams > maximumOrderGrams) return Number(maximumOrderGrams);
+  return grams >= 50n ? Number(grams) : 0;
+}

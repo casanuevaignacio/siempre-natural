@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { formatCLP, minimumQuantity } from "../api";
+import {
+  formatCLP,
+  gramsForAmount,
+  minimumQuantity,
+  productSubtotal,
+} from "../api";
 import { useCart } from "../cart/CartContext";
 import { publicAsset } from "../publicAsset";
 import type { Product } from "../types";
@@ -54,11 +59,18 @@ const productImages: Record<string, string> = {
 export function ProductCard({ product }: { product: Product }) {
   const { add } = useCart();
   const [quantity, setQuantity] = useState("");
+  const [quantityMode, setQuantityMode] = useState<"grams" | "amount">("grams");
   const [added, setAdded] = useState(false);
   const quantityNumber = Number(quantity);
   const minimum = minimumQuantity(product);
+  const weightedProduct = product.sale_unit === "kg";
+  const orderQuantity = weightedProduct
+    ? quantityMode === "amount"
+      ? gramsForAmount(product, quantityNumber)
+      : quantityNumber
+    : quantityNumber;
   const validQuantity =
-    Number.isSafeInteger(quantityNumber) && quantityNumber >= minimum;
+    Number.isSafeInteger(orderQuantity) && orderQuantity >= minimum;
   const categoryImage: Record<string, string> = {
     aceites: "/images/despensa-completa.webp",
     endulzantes: "/images/producto-aceites-dulces.svg",
@@ -79,9 +91,19 @@ export function ProductCard({ product }: { product: Product }) {
 
   function addProduct() {
     if (!validQuantity) return;
-    add(product, quantityNumber);
+    add(product, orderQuantity);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1800);
+  }
+
+  function chooseQuickQuantity(grams: number) {
+    setQuantityMode("grams");
+    setQuantity(String(grams));
+  }
+
+  function chooseQuantityMode(mode: "grams" | "amount") {
+    setQuantityMode(mode);
+    setQuantity("");
   }
 
   return (
@@ -126,18 +148,64 @@ export function ProductCard({ product }: { product: Product }) {
             </>
           )}
         </strong>
+        {weightedProduct && (
+          <div className="quantity-mode" aria-label="Cómo elegir la cantidad" role="group">
+            <button
+              aria-pressed={quantityMode === "grams"}
+              className={quantityMode === "grams" ? "is-selected" : ""}
+              onClick={() => chooseQuantityMode("grams")}
+              type="button"
+            >
+              Por gramos
+            </button>
+            <button
+              aria-pressed={quantityMode === "amount"}
+              className={quantityMode === "amount" ? "is-selected" : ""}
+              onClick={() => chooseQuantityMode("amount")}
+              type="button"
+            >
+              Por dinero
+            </button>
+          </div>
+        )}
+        {weightedProduct && quantityMode === "grams" && (
+          <div className="quick-quantities" aria-label="Cantidades rápidas">
+            {[
+              { label: "100 g", grams: 100 },
+              { label: "500 g", grams: 500 },
+              { label: "1 kg", grams: 1000 },
+            ].map(({ label, grams }) => (
+              <button
+                aria-pressed={quantity === String(grams)}
+                className={quantity === String(grams) ? "is-selected" : ""}
+                key={grams}
+                onClick={() => chooseQuickQuantity(grams)}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="product-action">
           <label className="sr-only" htmlFor={`quantity-${product.id}`}>
-            {product.sale_unit === "kg" ? "Cantidad en gramos" : "Cantidad de unidades"} de {product.name}
+            {weightedProduct
+              ? quantityMode === "amount"
+                ? "Monto en pesos"
+                : "Cantidad en gramos"
+              : "Cantidad de unidades"}{" "}
+            de {product.name}
           </label>
           <input
             id={`quantity-${product.id}`}
             inputMode="numeric"
-            min={minimum}
+            min={quantityMode === "amount" && weightedProduct ? 1 : minimum}
             onChange={(event) => setQuantity(event.target.value)}
             placeholder={
-              product.sale_unit === "kg"
-                ? `Gramos (mín. ${minimum})`
+              weightedProduct
+                ? quantityMode === "amount"
+                  ? "Monto en $"
+                  : `Gramos (mín. ${minimum})`
                 : "Unidades"
             }
             step="1"
@@ -148,6 +216,13 @@ export function ProductCard({ product }: { product: Product }) {
             {added ? "Agregado" : "Agregar"}
           </button>
         </div>
+        {weightedProduct && quantityMode === "amount" && (
+          <p className="quantity-conversion" aria-live="polite">
+            {orderQuantity >= minimum
+              ? `Aproximadamente ${orderQuantity} g · ${formatCLP(productSubtotal(product, orderQuantity))}`
+              : `El monto debe alcanzar el mínimo de ${minimum} g.`}
+          </p>
+        )}
       </div>
     </article>
   );

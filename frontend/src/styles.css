@@ -132,6 +132,10 @@ h1, h2, h3, p { margin-top: 0; }
 .product-price small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .product-action { display: flex; gap: 8px; margin-top: 16px; }
 .product-action input, .cart-item input { width: 105px; min-height: 40px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; }
+.quantity-mode, .quick-quantities { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.quantity-mode button, .quick-quantities button { min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--green-dark); cursor: pointer; font-size: 12px; }
+.quantity-mode button.is-selected, .quick-quantities button.is-selected { border-color: var(--olive); background: #edf4e8; color: var(--green-dark); font-weight: 700; }
+.quantity-conversion { margin: 8px 0 0; color: var(--green-dark); font-size: 12px; }
 .button-small { min-height: 40px; padding-inline: 14px; font-size: 13px; }
 .empty-state { text-align: center; padding: 75px 24px; border: 1px dashed #d8d9cb; border-radius: 8px; background: #f7f6f0; }
 .empty-art { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #e8ebde; color: var(--olive); font-size: 29px; }
