@@ -264,6 +264,9 @@ def import_google_sheet_csv(content):
     existing_categories = {
         category.slug: category for category in Category.objects.all()
     }
+    existing_categories_by_name = {
+        category.name: category for category in existing_categories.values()
+    }
     imported_product_ids = set()
     imported_category_slugs = set()
 
@@ -273,15 +276,19 @@ def import_google_sheet_csv(content):
         if category is None:
             category = existing_categories.get(category_slug)
             if category is None:
+                category = existing_categories_by_name.get(row["category_name"])
+            if category is None:
                 category = Category.objects.create(
                     slug=category_slug,
                     name=row["category_name"],
                     is_active=True,
                 )
-                existing_categories[category_slug] = category
+            category.slug = category_slug
             category.name = row["category_name"]
             category.is_active = True
-            category.save(update_fields=["name", "is_active"])
+            category.save(update_fields=["slug", "name", "is_active"])
+            existing_categories[category_slug] = category
+            existing_categories_by_name[row["category_name"]] = category
             categories[category_slug] = category
             imported_category_slugs.add(category_slug)
 

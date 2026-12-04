@@ -746,6 +746,22 @@ class GoogleSheetCatalogSyncTests(TestCase):
         self.old_category.refresh_from_db()
         self.assertFalse(self.old_category.is_active)
 
+    def test_import_reuses_category_with_same_name_and_legacy_slug(self):
+        category = Category.objects.create(
+            name="Categoría nueva",
+            slug="categoria-nueva-legacy",
+            is_active=False,
+        )
+
+        import_google_sheet_csv(self.CSV_CONTENT)
+
+        category.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(category.slug, "categoria-nueva")
+        self.assertTrue(category.is_active)
+        self.assertEqual(Category.objects.count(), 2)
+        self.assertEqual(self.product.category, category)
+
     def test_invalid_source_rows_do_not_get_silently_imported(self):
         invalid_csv = self.CSV_CONTENT.replace("2.500,5.000,10.000", "bad,5.000,10.000")
 
