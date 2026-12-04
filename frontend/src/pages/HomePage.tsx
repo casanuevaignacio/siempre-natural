@@ -16,9 +16,9 @@ const emptyConfig: StoreConfig = {
 
 const bulkSlides = [
   {
-    src: "/images/energia-natural.webp",
-    alt: "Selección de productos naturales a granel",
-    title: "Natural en cada detalle",
+    src: "/images/despensa-portada.webp",
+    alt: "Despensa con frutos secos, semillas y productos naturales",
+    title: "Despensa natural",
     description: "Ingredientes para acompañar tus recetas de todos los días.",
   },
   {
@@ -171,7 +171,7 @@ export function HomePage() {
           >
             <img
               alt={currentSlide.alt}
-              className={`bulk-showcase-image${currentSlide.src === "/images/energia-natural.webp" ? " bulk-showcase-image-climber" : ""}`}
+              className="bulk-showcase-image"
               key={currentSlide.src}
               onError={(event) => {
                 const image = event.currentTarget;
@@ -184,13 +184,15 @@ export function HomePage() {
               src={publicAsset(currentSlide.src)}
             />
             <div className="bulk-showcase-shade" />
-            <div className="bulk-showcase-caption">
-              <span className="bulk-showcase-index">
-                {String(currentSlideIndex + 1).padStart(2, "0")} / {String(bulkSlides.length).padStart(2, "0")}
-              </span>
-              <h3>{currentSlide.title}</h3>
-              <p>{currentSlide.description}</p>
-            </div>
+            {currentSlide.src !== "/images/despensa-portada.webp" && (
+              <div className="bulk-showcase-caption">
+                <span className="bulk-showcase-index">
+                  {String(currentSlideIndex + 1).padStart(2, "0")} / {String(bulkSlides.length).padStart(2, "0")}
+                </span>
+                <h3>{currentSlide.title}</h3>
+                <p>{currentSlide.description}</p>
+              </div>
+            )}
             <div className="bulk-showcase-controls">
               <button
                 aria-label="Mostrar imagen anterior"

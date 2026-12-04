@@ -1283,11 +1283,6 @@ body {
   animation: bulk-image-enter .55s ease both;
 }
 
-.bulk-showcase-image-climber {
-  object-fit: cover;
-  object-position: center top;
-}
-
 .bulk-showcase-shade {
   background: linear-gradient(
     180deg,
