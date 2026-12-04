@@ -7,7 +7,12 @@ from catalog.models import Product
 
 
 class Order(models.Model):
+    class OrderType(models.TextChoices):
+        RETAIL = "retail", "Minorista"
+        WHOLESALE = "wholesale", "Mayorista"
+
     class DeliveryMode(models.TextChoices):
+        UNSPECIFIED = "", "Por coordinar"
         PICKUP = "pickup", "Retiro"
         SHIPPING = "shipping", "Despacho"
 
@@ -25,6 +30,12 @@ class Order(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField("fecha de creación", auto_now_add=True)
+    order_type = models.CharField(
+        "tipo de pedido",
+        max_length=10,
+        choices=OrderType.choices,
+        default=OrderType.RETAIL,
+    )
     customer_name = models.CharField("nombre del cliente", max_length=160)
     customer_phone = models.CharField("teléfono", max_length=32)
     customer_email = models.EmailField("correo electrónico", blank=True)
@@ -41,6 +52,8 @@ class Order(models.Model):
         "modalidad de entrega",
         max_length=8,
         choices=DeliveryMode.choices,
+        blank=True,
+        default=DeliveryMode.UNSPECIFIED,
     )
     packaging_preference = models.CharField(
         "preferencia de empaque",
@@ -92,6 +105,7 @@ class OrderItem(models.Model):
         verbose_name="producto",
     )
     product_name = models.CharField("nombre del producto", max_length=160)
+    format_label = models.CharField("formato pedido", max_length=80, blank=True)
     sale_unit = models.CharField("unidad de venta", max_length=8)
     unit_price = models.DecimalField(
         "precio unitario aplicado",

@@ -1864,7 +1864,12 @@ body {
 .wholesale-quantity-controls strong { min-width: 15px; text-align: center; font-size: 13px; }
 .wholesale-quantity-controls .wholesale-remove { width: auto; margin-left: 2px; padding: 0 8px; color: #8b4332; font-size: 11px; }
 .wholesale-cart-empty { padding: 24px 8px; color: #657168; text-align: center; }
-.wholesale-cart-foot { padding: 12px 16px 16px; border-top: 1px solid #e1e7df; background: #fff; }
+.wholesale-cart-foot { display: grid; gap: 10px; padding: 12px 16px 16px; border-top: 1px solid #e1e7df; background: #fff; }
+.wholesale-contact-fields { display: grid; gap: 8px; }
+.wholesale-contact-fields label { display: grid; gap: 4px; color: #354336; font-size: 12px; font-weight: 700; }
+.wholesale-contact-fields input { min-height: 38px; padding: 8px 10px; border: 1px solid #d7dfd6; border-radius: 9px; color: #26332b; font: inherit; font-weight: 400; }
+.wholesale-contact-fields input:focus { outline: 3px solid rgb(229 138 50 / 30%); border-color: #974d12; }
+.wholesale-order-saved { margin: 0; color: #315b3c; font-size: 12px; font-weight: 700; }
 .wholesale-subtotal { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; font-size: 14px; }
 .wholesale-subtotal strong { color: #25452e; font-size: 19px; }
 .wholesale-cart-foot textarea { width: 100%; min-height: 70px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #e1e7df; border-radius: 11px; font-size: 13px; resize: vertical; }

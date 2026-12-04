@@ -201,6 +201,7 @@ REST_FRAMEWORK = {
         "customer_login": "10/hour",
         "customer_verify": "5/hour",
         "customer_password_reset": "5/hour",
+        "wholesale_order": "10/hour",
     },
 }
 

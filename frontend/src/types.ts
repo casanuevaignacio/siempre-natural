@@ -74,8 +74,21 @@ export interface CreatedOrder {
   created_at: string;
   total: string;
   status: string;
+  order_type: "retail" | "wholesale";
   packaging_preference: string;
   email_notification_sent: boolean;
+}
+
+export interface WholesaleOrderRequest {
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string;
+  notes: string;
+  items: Array<{
+    wholesale_price_id: number;
+    option: "base" | "250g" | "5kg" | "10kg" | "closed";
+    quantity: number;
+  }>;
 }
 
 export interface CustomerSession {

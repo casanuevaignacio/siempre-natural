@@ -35,7 +35,7 @@ from catalog.views import (
     store_config,
     wholesale_session,
 )
-from orders.views import OrderCreateView
+from orders.views import OrderCreateView, WholesaleOrderCreateView
 
 router = DefaultRouter()
 router.register("categories", CategoryViewSet, basename="category")
@@ -51,6 +51,11 @@ urlpatterns = [
     path("api/wholesale/logout/", WholesaleLogoutView.as_view(), name="wholesale-logout"),
     path("api/wholesale/session/", wholesale_session, name="wholesale-session"),
     path("api/orders/", OrderCreateView.as_view(), name="order-create"),
+    path(
+        "api/wholesale/orders/",
+        WholesaleOrderCreateView.as_view(),
+        name="wholesale-order-create",
+    ),
     path("api/customer/register/", CustomerRegistrationView.as_view(), name="customer-register"),
     path("api/customer/login/", CustomerLoginView.as_view(), name="customer-login"),
     path("api/customer/session/", CustomerSessionView.as_view(), name="customer-session"),

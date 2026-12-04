@@ -16,19 +16,23 @@ def send_order_notification(order):
         )
         return False
 
-    item_lines = [
-        f"- {item.product_name}: "
-        f"{item.quantity_grams} g"
-        if item.quantity_grams
-        else f"- {item.product_name}: {item.quantity_units} un."
-        for item in order.items.all()
-    ]
+    item_lines = []
+    for item in order.items.all():
+        quantity_label = item.format_label
+        if not quantity_label:
+            quantity_label = (
+                f"{item.quantity_grams} g"
+                if item.quantity_grams
+                else f"{item.quantity_units} un."
+            )
+        item_lines.append(f"- {item.product_name}: {quantity_label}")
     delivery = order.get_delivery_mode_display()
     if order.delivery_address:
         delivery = f"{delivery}: {order.delivery_address}"
 
     message_lines = [
         f"Nuevo pedido {order.id}",
+        f"Tipo: {order.get_order_type_display()}",
         "",
         f"Cliente: {order.customer_name}",
         f"Teléfono: {order.customer_phone}",

@@ -14,7 +14,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import CustomerAccount
-from catalog.models import Category, Product, ProductPurchase
+from catalog.google_sheets import WHOLESALE_PRICE_LIST
+from catalog.models import Category, Product, ProductPurchase, WholesalePrice
 from .admin import OrderAdmin
 from .models import Order, OrderItem
 from .services import snapshot_order_costs
@@ -248,6 +249,113 @@ class OrderCreationTests(TestCase):
         self.assertEqual(item.quantity_grams, 0)
 
 
+class WholesaleOrderCreationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        category = Category.objects.create(name="Frutos Secos", slug="frutos-secos")
+        product = Product.objects.create(
+            category=category,
+            name="Almendras enteras",
+            slug="almendras-enteras",
+            price=None,
+            is_active=False,
+            is_available=False,
+            current_unit_cost=Decimal("8000"),
+        )
+        self.wholesale_price = WholesalePrice.objects.create(
+            product=product,
+            price_list=WHOLESALE_PRICE_LIST,
+            price=Decimal("14000"),
+            price_250g=Decimal("3500"),
+            price_5kg=Decimal("13500"),
+            price_10kg=Decimal("13000"),
+            closed_price=Decimal("12300"),
+            closed_format="25k",
+            price_unit=WholesalePrice.PriceUnit.KILOGRAM,
+        )
+        self.payload = {
+            "customer_name": "Cliente mayorista",
+            "customer_phone": "+56 9 1234 5678",
+            "items": [
+                {
+                    "wholesale_price_id": self.wholesale_price.id,
+                    "option": "250g",
+                    "quantity": 2,
+                },
+                {
+                    "wholesale_price_id": self.wholesale_price.id,
+                    "option": "5kg",
+                    "quantity": 1,
+                },
+            ],
+        }
+
+    def test_wholesale_order_saves_server_prices_and_package_quantities(self):
+        response = self.client.post(
+            "/api/wholesale/orders/",
+            {**self.payload, "total": "1"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["total"], "74500")
+        self.assertEqual(response.data["order_type"], Order.OrderType.WHOLESALE)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(order.customer_phone, "+56912345678")
+        self.assertEqual(order.delivery_mode, Order.DeliveryMode.UNSPECIFIED)
+        self.assertEqual(order.items.count(), 2)
+        quarter_kilo, five_kilos = order.items.order_by("quantity_grams")
+        self.assertEqual(quarter_kilo.quantity_grams, 500)
+        self.assertEqual(quarter_kilo.unit_price, Decimal("3500"))
+        self.assertEqual(quarter_kilo.subtotal, Decimal("7000"))
+        self.assertEqual(quarter_kilo.format_label, "250 g")
+        self.assertEqual(five_kilos.quantity_grams, 5000)
+        self.assertEqual(five_kilos.unit_price, Decimal("13500"))
+        self.assertEqual(five_kilos.subtotal, Decimal("67500"))
+        self.assertEqual(five_kilos.format_label, "5 kg")
+
+    def test_closed_wholesale_order_saves_full_package_weight(self):
+        self.payload["items"] = [
+            {
+                "wholesale_price_id": self.wholesale_price.id,
+                "option": "closed",
+                "quantity": 1,
+            }
+        ]
+
+        response = self.client.post(
+            "/api/wholesale/orders/",
+            self.payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        item = Order.objects.get(pk=response.data["id"]).items.get()
+        self.assertEqual(item.quantity_grams, 25000)
+        self.assertEqual(item.subtotal, Decimal("307500"))
+        self.assertEqual(item.format_label, "Cerrado · 25 kg")
+
+    def test_unavailable_wholesale_option_does_not_create_order(self):
+        self.payload["items"] = [
+            {
+                "wholesale_price_id": self.wholesale_price.id,
+                "option": "10kg",
+                "quantity": 1,
+            }
+        ]
+        self.wholesale_price.price_10kg = None
+        self.wholesale_price.save(update_fields=["price_10kg"])
+
+        response = self.client.post(
+            "/api/wholesale/orders/",
+            self.payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Order.objects.exists())
+
+
 class OrderCsrfTests(TestCase):
     def setUp(self):
         self.client = APIClient(enforce_csrf_checks=True)
@@ -414,7 +522,6 @@ class OrderMarginTests(TestCase):
         self.assertEqual(self.item.unit_cost_snapshot, Decimal("5333.3333"))
         self.assertEqual(self.item.cost_subtotal, Decimal("1333"))
         self.assertIsNotNone(self.order.completed_at)
-
         ProductPurchase.objects.create(
             product=self.product,
             purchased_on=completed_on,
@@ -425,6 +532,52 @@ class OrderMarginTests(TestCase):
         snapshot_order_costs(self.order)
         self.item.refresh_from_db()
         self.assertEqual(self.item.cost_subtotal, Decimal("1333"))
+
+    def test_margin_report_can_filter_wholesale_sales(self):
+        user = get_user_model().objects.create_user(
+            username="wholesale-margin-viewer",
+            password="test-only",
+            is_staff=True,
+        )
+        permission = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(Order),
+            codename="view_margin_report",
+        )
+        user.user_permissions.add(permission)
+        today = timezone.now()
+        self.order.status = Order.Status.COMPLETED
+        self.order.completed_at = today
+        self.order.save(update_fields=["status", "completed_at"])
+        wholesale_order = Order.objects.create(
+            order_type=Order.OrderType.WHOLESALE,
+            customer_name="Cliente mayorista",
+            customer_phone="+56900000001",
+            delivery_mode=Order.DeliveryMode.UNSPECIFIED,
+            total=Decimal("5000"),
+            status=Order.Status.COMPLETED,
+            completed_at=today,
+        )
+        OrderItem.objects.create(
+            order=wholesale_order,
+            product=self.product,
+            product_name=self.product.name,
+            format_label="5 kg",
+            sale_unit=Product.SaleUnit.KILOGRAM,
+            unit_price=Decimal("1000"),
+            pricing_tier=OrderItem.PricingTier.PER_KILOGRAM,
+            quantity_grams=5000,
+            subtotal=Decimal("5000"),
+        )
+        client = APIClient()
+        client.force_login(user)
+
+        response = client.get(
+            "/admin/orders/order/margins/",
+            {"order_type": Order.OrderType.WHOLESALE},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["totals"]["sales"], 5000)
 
     def test_unit_products_use_weighted_cost_per_unit(self):
         self.product.sale_unit = Product.SaleUnit.UNIT

@@ -127,8 +127,8 @@ de sus pedidos se anonimizan y se conservan los importes, productos y estados.
 La API solo devuelve productos activos y disponibles. El precio y total del
 pedido se calculan en el servidor a partir de los precios vigentes al registrar
 la solicitud. `GET /api/wholesale/prices/` devuelve la lista mayorista vigente
-solo a cuentas mayoristas autorizadas. Las operaciones administrativas y los
-datos de clientes siguen protegidos.
+de forma pública. Las operaciones administrativas y los datos de clientes
+siguen protegidos.
 
 ## Lista mayorista
 
@@ -148,7 +148,11 @@ backend. La sincronización también se puede ejecutar manualmente:
 python backend\manage.py sync_google_sheet_catalog
 ```
 
-Los precios mayoristas aparecen en **Mayoristas** para las cuentas autorizadas.
+Los precios mayoristas aparecen públicamente en **Mayoristas**.
+Al confirmar un pedido mayorista se guarda en `Order` y `OrderItem` antes de
+abrir WhatsApp, con sus precios y cantidades mayoristas registrados. En el
+administrador se distingue el tipo de pedido y el reporte de márgenes permite
+filtrar entre ventas minoristas y mayoristas completadas.
 Los costos internos no se incluyen en la API pública ni se muestran a visitantes.
 La visibilidad del documento de Google es independiente: cualquier persona con
 acceso a esa hoja puede consultar también sus costos.

@@ -19,6 +19,7 @@ class OrderItemInline(admin.TabularInline):
     readonly_fields = (
         "product",
         "product_name",
+        "format_label",
         "sale_unit",
         "unit_price",
         "pricing_tier",
@@ -36,6 +37,7 @@ class OrderAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "created_at",
+        "get_order_type_display",
         "customer_name",
         "customer_email",
         "customer_account",
@@ -45,7 +47,13 @@ class OrderAdmin(admin.ModelAdmin):
         "status",
         "completed_at",
     )
-    list_filter = ("status", "delivery_mode", "packaging_preference", "created_at")
+    list_filter = (
+        "order_type",
+        "status",
+        "delivery_mode",
+        "packaging_preference",
+        "created_at",
+    )
     search_fields = (
         "id",
         "customer_name",
@@ -53,7 +61,7 @@ class OrderAdmin(admin.ModelAdmin):
         "customer_email",
         "customer__email",
     )
-    readonly_fields = ("id", "created_at", "total", "completed_at")
+    readonly_fields = ("id", "created_at", "order_type", "total", "completed_at")
     inlines = [OrderItemInline]
 
     def get_urls(self):
@@ -86,6 +94,8 @@ class OrderAdmin(admin.ModelAdmin):
         if not start_date or not end_date or start_date > end_date:
             return HttpResponseBadRequest("Indica un rango de fechas válido.")
 
+        order_type_value = request.GET.get("order_type", "")
+        order_type_values = {value for value, _ in Order.OrderType.choices}
         items = (
             OrderItem.objects.filter(
                 order__status=Order.Status.COMPLETED,
@@ -95,6 +105,10 @@ class OrderAdmin(admin.ModelAdmin):
             .select_related("product")
             .order_by("product_name")
         )
+        if order_type_value in order_type_values:
+            items = items.filter(order__order_type=order_type_value)
+        else:
+            order_type_value = ""
         totals = {
             "sales": 0,
             "cost": 0,
@@ -254,6 +268,8 @@ class OrderAdmin(admin.ModelAdmin):
             "title": "Reporte de márgenes",
             "start_date": start_value,
             "end_date": end_value,
+            "order_type_choices": Order.OrderType.choices,
+            "order_type_value": order_type_value,
             "totals": totals,
             "products": product_rows,
             "best_margin": best_margin,

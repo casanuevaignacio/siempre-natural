@@ -90,7 +90,7 @@ class WholesaleLogoutView(APIView):
 
 class WholesalePriceViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = WholesalePriceSerializer
-    permission_classes = [ApprovedWholesalePermission]
+    permission_classes = [AllowAny]
     queryset = WholesalePrice.objects.select_related(
         "product",
         "product__category",

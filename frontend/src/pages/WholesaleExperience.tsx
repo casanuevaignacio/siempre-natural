@@ -1,14 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CATALOG_REFRESH_INTERVAL_MS,
+  createWholesaleOrder,
   fetchStoreConfig,
   fetchWholesalePrices,
   formatCLP,
 } from "../api";
-import type { StoreConfig, WholesalePrice } from "../types";
+import type {
+  StoreConfig,
+  WholesaleOrderRequest,
+  WholesalePrice,
+} from "../types";
 import { publicAsset } from "../publicAsset";
 
-type PurchaseOption = { label: string; total: number };
+type PurchaseOption = {
+  key: WholesaleOrderRequest["items"][number]["option"];
+  label: string;
+  total: number;
+};
 type WholesaleCartLine = {
   key: string;
   item: WholesalePrice;
@@ -57,19 +66,23 @@ function purchaseOptions(item: WholesalePrice): PurchaseOption[] {
   const isKilogram = item.price_unit === "kg";
   const base = item.price === null ? null : Number(item.price);
   if (base !== null && Number.isFinite(base) && base > 0) {
-    options.push({ label: isKilogram ? "1 kg" : "1 unidad", total: base });
+    options.push({
+      key: "base",
+      label: isKilogram ? "1 kg" : "1 unidad",
+      total: base,
+    });
   }
   const price250g = item.price_250g === null ? null : Number(item.price_250g);
   if (isKilogram && price250g !== null && price250g > 0) {
-    options.push({ label: "250 g", total: price250g });
+    options.push({ key: "250g", label: "250 g", total: price250g });
   }
   const price5kg = item.price_5kg === null ? null : Number(item.price_5kg);
   if (isKilogram && price5kg !== null && price5kg > 0) {
-    options.push({ label: "5 kg", total: price5kg * 5 });
+    options.push({ key: "5kg", label: "5 kg", total: price5kg * 5 });
   }
   const price10kg = item.price_10kg === null ? null : Number(item.price_10kg);
   if (isKilogram && price10kg !== null && price10kg > 0) {
-    options.push({ label: "10 kg", total: price10kg * 10 });
+    options.push({ key: "10kg", label: "10 kg", total: price10kg * 10 });
   }
   const closedPrice = item.closed_price === null ? null : Number(item.closed_price);
   const match = item.closed_format.match(/^(\d+(?:[.,]\d+)?)\s*([kKuU])$/);
@@ -78,6 +91,7 @@ function purchaseOptions(item: WholesalePrice): PurchaseOption[] {
     const isKgFormat = match[2].toLocaleLowerCase("es") === "k";
     const format = isKgFormat ? `${quantity} kg` : `${quantity} unidades`;
     options.push({
+      key: "closed",
       label: `Cerrado · ${format}`,
       total: closedPrice * quantity,
     });
@@ -96,6 +110,13 @@ export function WholesaleExperience() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [note, setNote] = useState("");
   const [cart, setCart] = useState<WholesaleCartLine[]>([]);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderError, setOrderError] = useState("");
+  const [savedOrderId, setSavedOrderId] = useState("");
+  const [whatsappLink, setWhatsappLink] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const cartDialog = useRef<HTMLDialogElement>(null);
@@ -194,7 +215,9 @@ export function WholesaleExperience() {
   }, [visiblePrices]);
 
   function addToCart(item: WholesalePrice, option: PurchaseOption) {
-    const key = `${item.id}:${option.label}`;
+    const key = `${item.id}:${option.key}`;
+    setSavedOrderId("");
+    setWhatsappLink("");
     setCart((current) => {
       const existing = current.find((line) => line.key === key);
       if (existing) {
@@ -216,28 +239,63 @@ export function WholesaleExperience() {
     );
   }
 
-  function sendOrder() {
+  async function sendOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     const number = storeConfig?.whatsapp_number.replace(/\D/g, "") ?? "";
     if (!number || cart.length === 0) return;
-    const lines = cart.map(
-      (line) =>
-        `- ${line.quantity} x ${line.item.product_name} (${line.option.label}) = ${formatCLP(line.option.total * line.quantity)}`,
-    );
-    const message = [
-      "Hola, quiero hacer este pedido mayorista a Siempre Natural:",
-      "",
-      ...lines,
-      "",
-      `Subtotal de productos: ${formatCLP(formatTotal(cart))}`,
-      note.trim() ? `Nota: ${note.trim()}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    window.open(
-      `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    setSavingOrder(true);
+    setOrderError("");
+    setWhatsappLink("");
+    const whatsappWindow = window.open("about:blank", "_blank");
+    const payload: WholesaleOrderRequest = {
+      customer_name: customerName.trim(),
+      customer_phone: customerPhone,
+      customer_email: customerEmail.trim(),
+      notes: note.trim(),
+      items: cart.map((line) => ({
+        wholesale_price_id: line.item.id,
+        option: line.option.key,
+        quantity: line.quantity,
+      })),
+    };
+    try {
+      const order = await createWholesaleOrder(payload);
+      const lines = cart.map(
+        (line) =>
+          `- ${line.quantity} x ${line.item.product_name} (${line.option.label}) = ${formatCLP(line.option.total * line.quantity)}`,
+      );
+      const message = [
+        `Hola, registré el pedido mayorista ${order.id} en Siempre Natural:`,
+        "",
+        `Cliente: ${customerName.trim()}`,
+        `Teléfono: ${customerPhone}`,
+        customerEmail.trim() ? `Correo: ${customerEmail.trim()}` : "",
+        ...lines,
+        "",
+        `Subtotal de productos: ${formatCLP(order.total)}`,
+        note.trim() ? `Nota: ${note.trim()}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const url = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+      setSavedOrderId(order.id);
+      setCart([]);
+      if (whatsappWindow) {
+        whatsappWindow.opener = null;
+        whatsappWindow.location.href = url;
+      } else {
+        setWhatsappLink(url);
+      }
+    } catch (cause) {
+      whatsappWindow?.close();
+      setOrderError(
+        cause instanceof Error
+          ? cause.message
+          : "No se pudo guardar el pedido mayorista.",
+      );
+    } finally {
+      setSavingOrder(false);
+    }
   }
 
   const cartQuantity = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -395,32 +453,91 @@ export function WholesaleExperience() {
                   <p className="wholesale-cart-empty">Todavía no agregas productos.</p>
                 )}
               </div>
-              <div className="wholesale-cart-foot">
+              <form
+                className="wholesale-cart-foot"
+                onSubmit={(event) => void sendOrder(event)}
+              >
                 <div className="wholesale-subtotal">
                   <span>Subtotal de productos</span>
                   <strong>{formatCLP(formatTotal(cart))}</strong>
                 </div>
+                <div className="wholesale-contact-fields">
+                  <label>
+                    Nombre
+                    <input
+                      autoComplete="name"
+                      maxLength={160}
+                      onChange={(event) => setCustomerName(event.target.value)}
+                      required
+                      value={customerName}
+                    />
+                  </label>
+                  <label>
+                    Teléfono
+                    <input
+                      autoComplete="tel"
+                      maxLength={32}
+                      onChange={(event) => setCustomerPhone(event.target.value)}
+                      required
+                      type="tel"
+                      value={customerPhone}
+                    />
+                  </label>
+                  <label>
+                    Correo <span className="optional">(opcional)</span>
+                    <input
+                      autoComplete="email"
+                      onChange={(event) => setCustomerEmail(event.target.value)}
+                      type="email"
+                      value={customerEmail}
+                    />
+                  </label>
+                </div>
                 <label className="sr-only" htmlFor="wholesale-order-note">Nota para la tienda (opcional)</label>
                 <textarea
                   id="wholesale-order-note"
+                  maxLength={500}
                   onChange={(event) => setNote(event.target.value)}
                   placeholder="Nota para la tienda (opcional)"
                   value={note}
                 />
+                {orderError && (
+                  <div className="notice notice-error" role="alert">{orderError}</div>
+                )}
+                {savedOrderId && (
+                  <p className="wholesale-order-saved" role="status">
+                    Pedido {savedOrderId} guardado en la base de datos.
+                  </p>
+                )}
+                {whatsappLink && (
+                  <a
+                    className="wholesale-send-order"
+                    href={whatsappLink}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    Continuar en WhatsApp
+                  </a>
+                )}
                 <button
                   className="wholesale-send-order"
-                  disabled={!cart.length || !storeConfig?.whatsapp_number}
-                  onClick={sendOrder}
-                  type="button"
+                  disabled={
+                    !cart.length ||
+                    savingOrder ||
+                    !storeConfig?.whatsapp_number
+                  }
+                  type="submit"
                 >
-                  Enviar pedido por WhatsApp
+                  {savingOrder
+                    ? "Guardando pedido…"
+                    : "Guardar pedido y continuar a WhatsApp"}
                 </button>
                 <p>
                   {storeConfig?.whatsapp_number
-                    ? "Se abrirá WhatsApp con el detalle para que confirmes el envío."
+                    ? "Primero guardaremos el pedido. Luego podrás enviarlo por WhatsApp para confirmar disponibilidad y entrega."
                     : "El número de WhatsApp de la tienda aún no está configurado."}
                 </p>
-              </div>
+              </form>
             </dialog>
           </>
         )}

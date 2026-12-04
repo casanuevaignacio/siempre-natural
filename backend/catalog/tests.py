@@ -466,7 +466,7 @@ class WholesalePriceImportTests(TestCase):
         self.assertEqual(agave.package_label, "5,6 lt")
 
 
-class PrivateWholesaleApiTests(TestCase):
+class PublicWholesaleApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         category = Category.objects.create(
@@ -494,20 +494,22 @@ class PrivateWholesaleApiTests(TestCase):
         )
         self.approved_group = Group.objects.get(name="Mayoristas aprobados")
 
-    def test_wholesale_prices_are_not_visible_without_approved_login(self):
+    def test_wholesale_prices_are_visible_without_login(self):
         response = self.client.get("/api/wholesale/prices/")
         session_response = self.client.get("/api/wholesale/session/")
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]["product_name"], "Almendras enteras")
+        self.assertEqual(response.data[0]["price"], "12500")
         self.assertFalse(session_response.data["is_authenticated"])
         self.assertFalse(session_response.data["is_wholesale_customer"])
 
-    def test_authenticated_but_unapproved_user_cannot_see_prices(self):
+    def test_authenticated_unapproved_user_can_see_public_prices(self):
         self.client.force_login(self.user)
 
         response = self.client.get("/api/wholesale/prices/")
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
         self.assertFalse(
             self.client.get("/api/wholesale/session/").data[
                 "is_wholesale_customer"

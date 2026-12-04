@@ -7,6 +7,7 @@ import type {
   Product,
   StoreConfig,
   WholesalePrice,
+  WholesaleOrderRequest,
   WholesaleSession,
 } from "./types";
 
@@ -104,6 +105,18 @@ export async function fetchWholesalePrices(): Promise<WholesalePrice[]> {
 export function createOrder(payload: OrderRequest): Promise<CreatedOrder> {
   return csrfHeaders().then((headers) =>
     request("/orders/", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export function createWholesaleOrder(
+  payload: WholesaleOrderRequest,
+): Promise<CreatedOrder> {
+  return csrfHeaders().then((headers) =>
+    request("/wholesale/orders/", {
       method: "POST",
       headers,
       body: JSON.stringify(payload),

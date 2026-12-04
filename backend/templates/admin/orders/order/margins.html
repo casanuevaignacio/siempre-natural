@@ -7,6 +7,13 @@
       <input id="start" type="date" name="start" value="{{ start_date }}" required>
       <label for="end">Hasta</label>
       <input id="end" type="date" name="end" value="{{ end_date }}" required>
+      <label for="order_type">Tipo de pedido</label>
+      <select id="order_type" name="order_type">
+        <option value=""{% if not order_type_value %} selected{% endif %}>Todos</option>
+        {% for value, label in order_type_choices %}
+          <option value="{{ value }}"{% if order_type_value == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
       <button type="submit" class="button">Filtrar</button>
     </form>
 
