@@ -16,9 +16,9 @@ const emptyConfig: StoreConfig = {
 
 const bulkSlides = [
   {
-    src: "/images/despensa-portada.webp",
-    alt: "Despensa con frutos secos, semillas y productos naturales",
-    title: "Despensa natural",
+    src: "/images/energia-natural.webp",
+    alt: "Mujer escalando junto a productos naturales",
+    title: "Natural en cada detalle",
     description: "Ingredientes para acompañar tus recetas de todos los días.",
   },
   {
@@ -171,7 +171,7 @@ export function HomePage() {
           >
             <img
               alt={currentSlide.alt}
-              className="bulk-showcase-image"
+              className={`bulk-showcase-image${currentSlideIndex === 0 ? " bulk-showcase-image-climber" : currentSlideIndex === 1 ? " bulk-showcase-image-cover" : ""}`}
               key={currentSlide.src}
               onError={(event) => {
                 const image = event.currentTarget;
@@ -184,7 +184,7 @@ export function HomePage() {
               src={publicAsset(currentSlide.src)}
             />
             <div className="bulk-showcase-shade" />
-            {currentSlide.src !== "/images/despensa-portada.webp" && (
+            {currentSlideIndex !== 0 && (
               <div className="bulk-showcase-caption">
                 <span className="bulk-showcase-index">
                   {String(currentSlideIndex + 1).padStart(2, "0")} / {String(bulkSlides.length).padStart(2, "0")}
