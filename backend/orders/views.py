@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 
+from catalog.google_sheets import sync_catalog_from_google_sheet
 from .notifications import send_order_notification
 from .serializers import OrderCreateSerializer, OrderCreatedSerializer
 
@@ -19,6 +20,7 @@ class OrderCreateView(generics.CreateAPIView):
         return OrderCreatedSerializer
 
     def create(self, request, *args, **kwargs):
+        sync_catalog_from_google_sheet()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         order = serializer.save()

@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { fetchCategories, fetchStoreConfig } from "../api";
+import {
+  CATALOG_REFRESH_INTERVAL_MS,
+  fetchCategories,
+  fetchStoreConfig,
+} from "../api";
 import { sortCategories } from "../categoryOrder";
 import type { Category, StoreConfig } from "../types";
 import { publicAsset } from "../publicAsset";
@@ -81,6 +85,7 @@ const categoryProductImages: Record<string, string> = {
   endulzantes: "/images/products/datiles.jpg",
   "frutos-secos": "/images/products/almendras.jpg",
   "frutos-semisecos": "/images/products/datiles.jpg",
+  "frutos-semi-secos": "/images/products/datiles.jpg",
   harinas: "/images/products/avena.jpg",
   legumbres: "/images/products/garbanzos.jpg",
   semillas: "/images/products/sesamo.jpg",
@@ -109,14 +114,50 @@ export function HomePage() {
   }
 
   useEffect(() => {
+    let active = true;
+    const refreshCategories = () =>
+      fetchCategories()
+        .then((nextCategories) => {
+          if (active) {
+            setCategories(nextCategories);
+            setLoadError("");
+          }
+        })
+        .catch((cause: unknown) => {
+          if (active) {
+            setLoadError(
+              cause instanceof Error
+                ? cause.message
+                : "No se pudo cargar la información de la tienda.",
+            );
+          }
+        });
+
     Promise.all([fetchStoreConfig(), fetchCategories()])
       .then(([nextConfig, nextCategories]) => {
+        if (!active) return;
         setConfig(nextConfig);
         setCategories(nextCategories);
+        setLoadError("");
       })
-      .catch((cause: unknown) =>
-        setLoadError(cause instanceof Error ? cause.message : "No se pudo cargar la información de la tienda."),
-      );
+      .catch((cause: unknown) => {
+        if (active) {
+          setLoadError(
+            cause instanceof Error
+              ? cause.message
+              : "No se pudo cargar la información de la tienda.",
+          );
+        }
+      });
+
+    const timer = window.setInterval(
+      refreshCategories,
+      CATALOG_REFRESH_INTERVAL_MS,
+    );
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {

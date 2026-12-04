@@ -3,6 +3,7 @@ import type { Category } from "./types";
 const featuredCategorySlugs = [
   "frutos-secos",
   "frutos-semisecos",
+  "frutos-semi-secos",
   "semillas",
   "cereales",
   "condimentos",

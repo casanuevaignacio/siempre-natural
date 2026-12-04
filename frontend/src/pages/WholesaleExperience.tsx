@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  CATALOG_REFRESH_INTERVAL_MS,
   fetchStoreConfig,
   fetchWholesalePrices,
   formatCLP,
@@ -100,19 +101,50 @@ export function WholesaleExperience() {
   const cartDialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    let active = true;
     Promise.all([fetchWholesalePrices(), fetchStoreConfig()])
       .then(([nextPrices, config]) => {
+        if (!active) return;
         setPrices(nextPrices);
         setStoreConfig(config);
+        setError("");
       })
-      .catch((cause: unknown) =>
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "No se pudo consultar la lista mayorista.",
-        ),
-      )
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "No se pudo consultar la lista mayorista.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    const timer = window.setInterval(() => {
+      fetchWholesalePrices()
+        .then((nextPrices) => {
+          if (active) {
+            setPrices(nextPrices);
+            setError("");
+          }
+        })
+        .catch((cause: unknown) => {
+          if (active) {
+            setError(
+              cause instanceof Error
+                ? cause.message
+                : "No se pudo consultar la lista mayorista.",
+            );
+          }
+        });
+    }, CATALOG_REFRESH_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   const categories = useMemo(() => {

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { fetchCategories, fetchProducts } from "../api";
+import {
+  CATALOG_REFRESH_INTERVAL_MS,
+  fetchCategories,
+  fetchProducts,
+} from "../api";
 import { sortCategories } from "../categoryOrder";
 import { ProductCard } from "../components/ProductCard";
 import type { Category, Product } from "../types";
@@ -19,15 +23,29 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([fetchCategories(), fetchProducts()])
+    let active = true;
+    const refreshCatalog = () => Promise.all([fetchCategories(), fetchProducts()])
       .then(([nextCategories, nextProducts]) => {
+        if (!active) return;
         setCategories(nextCategories);
         setProducts(nextProducts);
+        setError("");
       })
-      .catch((cause: unknown) =>
-        setError(cause instanceof Error ? cause.message : "No se pudo cargar el catálogo."),
-      )
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "No se pudo cargar el catálogo.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    refreshCatalog();
+    const timer = window.setInterval(refreshCatalog, CATALOG_REFRESH_INTERVAL_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   const visibleProducts = products

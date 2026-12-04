@@ -37,6 +37,13 @@ class Product(models.Model):
         related_name="products",
         verbose_name="categoría",
     )
+    google_sheet_id = models.PositiveIntegerField(
+        "ID del producto en Google Sheets",
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
+    )
     name = models.CharField("nombre", max_length=160)
     slug = models.SlugField("identificador", max_length=170, unique=True)
     description = models.TextField("descripción", blank=True)

@@ -126,30 +126,43 @@ confirmación al correo. Si el cliente elimina la cuenta, los datos personales
 de sus pedidos se anonimizan y se conservan los importes, productos y estados.
 La API solo devuelve productos activos y disponibles. El precio y total del
 pedido se calculan en el servidor a partir de los precios vigentes al registrar
-la solicitud. `GET /api/wholesale/prices/` publica la lista mayorista vigente.
-Las operaciones administrativas y los datos de clientes siguen protegidos.
+la solicitud. `GET /api/wholesale/prices/` devuelve la lista mayorista vigente
+solo a cuentas mayoristas autorizadas. Las operaciones administrativas y los
+datos de clientes siguen protegidos.
 
 ## Lista mayorista
 
-La tarifa mayorista se conserva separada de los precios minoristas. El Excel con
-la tarifa vigente se importa con el comando:
+Los nombres, categorías, precios minoristas y mayoristas, formatos y costos
+actuales se sincronizan desde la hoja de Google Sheets configurada en
+`GOOGLE_SHEETS_CATALOG_ID` y `GOOGLE_SHEETS_CATALOG_GID`. La hoja debe permitir
+ver y exportar el contenido a cualquier persona con el enlace. El backend
+consulta cambios cada 60 segundos cuando recibe solicitudes del catálogo o
+pedidos; el primer visitante después de ese intervalo activa la sincronización.
+La portada, el catálogo y la página mayorista consultan cambios periódicamente
+mientras están abiertas.
+Si Google Sheets no está disponible o contiene datos inválidos, se conservan
+los últimos datos sincronizados y el error queda registrado en el log del
+backend. La sincronización también se puede ejecutar manualmente:
 
 ```powershell
-Set-Location backend
-python manage.py load_wholesale_workbook --xlsx "C:\ruta\precios-mayorista.xlsx"
+python backend\manage.py sync_google_sheet_catalog
 ```
 
-La tarifa aparece en la sección pública **Mayoristas** y también se administra
-desde Django Admin. Los precios de esta lista son visibles para cualquier
-visitante. Los productos y costos internos no se publican en esa página.
-Disponibilidad, cantidades y condiciones de compra se confirman con la tienda.
+Los precios mayoristas aparecen en **Mayoristas** para las cuentas autorizadas.
+Los costos internos no se incluyen en la API pública ni se muestran a visitantes.
+La visibilidad del documento de Google es independiente: cualquier persona con
+acceso a esa hoja puede consultar también sus costos.
+
+En Render, configura esas variables de entorno si usas otro documento o pestaña.
+Para el documento actual, el blueprint ya incluye el ID compartido y la pestaña
+`0`.
 
 ## Lista normal de precios
 
-El CSV con los precios minoristas reales también está excluido de GitHub.
-Conserva una copia segura local y cópiala a
-`backend\catalog\data\lista_precios_normal_2026.csv` antes de importar. Para
-cargar desde otra ruta local:
+La sincronización desde Google Sheets es la fuente vigente. El comando de
+importación CSV se conserva para instalaciones sin acceso a la hoja o para
+cargar datos iniciales locales; sus cambios serán reemplazados por la siguiente
+sincronización automática cuando `GOOGLE_SHEETS_CATALOG_ID` esté configurado:
 
 ```powershell
 Set-Location backend
@@ -197,8 +210,9 @@ Abre <http://localhost:5173/>.
 
 ## Datos comerciales y operación
 
-- Los productos y precios minoristas, la cobertura, los costos de despacho y el
-  dominio siguen pendientes de confirmación por el negocio.
+-   La cobertura, los costos de despacho y el dominio siguen pendientes de
+  confirmación por el negocio. Los datos del catálogo se mantienen en la hoja de
+  Google Sheets como fuente de verdad.
 - Retiro y despacho se registran como modalidades solicitadas; el sistema no
   asume ni cobra costos de entrega.
 - Al registrar un pedido, el cliente elige envase sin plástico o bolsa plástica.

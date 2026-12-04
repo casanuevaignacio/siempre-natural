@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .google_sheets import WHOLESALE_PRICE_LIST, sync_catalog_from_google_sheet
 from .models import Category, Product, WholesalePrice
 from .serializers import (
     CategorySerializer,
@@ -89,17 +90,21 @@ class WholesaleLogoutView(APIView):
 
 class WholesalePriceViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = WholesalePriceSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [ApprovedWholesalePermission]
     queryset = WholesalePrice.objects.select_related(
         "product",
         "product__category",
     ).filter(
-        price_list="Lista mayorista 2026 (PDF proporcionado)",
+        price_list=WHOLESALE_PRICE_LIST,
     ).order_by(
         "product__category__sort_order",
         "product__category__name",
         "product__name",
     )
+
+    def get_queryset(self):
+        sync_catalog_from_google_sheet()
+        return super().get_queryset()
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -112,6 +117,10 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
         products__price__isnull=False,
     ).distinct()
 
+    def get_queryset(self):
+        sync_catalog_from_google_sheet()
+        return super().get_queryset()
+
 
 class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProductSerializer
@@ -119,6 +128,7 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "slug"
 
     def get_queryset(self):
+        sync_catalog_from_google_sheet()
         queryset = Product.objects.filter(
             is_active=True,
             is_available=True,

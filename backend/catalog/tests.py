@@ -1,10 +1,12 @@
 from decimal import Decimal
 from datetime import date
 from io import BytesIO, StringIO
+from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -13,6 +15,13 @@ from openpyxl import Workbook, load_workbook
 from rest_framework.test import APIClient
 
 from .admin import ProductAdmin
+from .google_sheets import (
+    GoogleSheetImportError,
+    WHOLESALE_PRICE_LIST,
+    import_google_sheet_csv,
+    parse_google_sheet_csv,
+    sync_catalog_from_google_sheet,
+)
 from .models import Category, Product, ProductPurchase, WholesalePrice
 from .serializers import valid_whatsapp_number
 from .spreadsheets import (
@@ -471,7 +480,7 @@ class PrivateWholesaleApiTests(TestCase):
         )
         WholesalePrice.objects.create(
             product=product,
-            price_list="Lista mayorista privada",
+            price_list=WHOLESALE_PRICE_LIST,
             price=Decimal("12500"),
             price_unit=WholesalePrice.PriceUnit.KILOGRAM,
         )
@@ -681,3 +690,79 @@ class RetailPriceImportTests(TestCase):
         self.assertTrue(product.is_active)
         self.assertTrue(product.is_available)
         self.assertEqual(wholesale.price, Decimal("12500"))
+
+
+class GoogleSheetCatalogSyncTests(TestCase):
+    CSV_CONTENT = (
+        "ID producto,Identificador,Producto,Categoría,Unidad de venta,"
+        "precio minorista 100 g,minorista venta 250 g ,"
+        "precio minorista desde 500g,Precio kilo minorista,"
+        "Precio  mayorista desde 1 kilo CLP),"
+        "Precio  mayorista  desde 250 g (CLP),precio  mayorista  por 5k,"
+        "precio  mayorista   por 10k,formarto cerrado,kilos formatos,"
+        "Costo actual por kg/unidad (CLP),UTILIDADES PRECIO KILO\n"
+        "501,producto-ejemplo,Producto actualizado,Categoría nueva,Kilogramo,"
+        "1.000,2.500,5.000,10.000,9.500,2.500,9.000,8.500,7.500,5k,6.000,4.000\n"
+        "502,,,,,2.720,,,,,,,,,,\n"
+    )
+
+    def setUp(self):
+        self.old_category = Category.objects.create(
+            name="Categoría anterior",
+            slug="categoria-anterior",
+        )
+        self.product = Product.objects.create(
+            category=self.old_category,
+            name="Producto anterior",
+            slug="producto-ejemplo",
+            price=Decimal("8000"),
+            current_unit_cost=Decimal("5000"),
+            is_active=True,
+            is_available=True,
+        )
+
+    def test_import_updates_retail_wholesale_cost_and_category_from_sheet(self):
+        result = import_google_sheet_csv(self.CSV_CONTENT)
+
+        self.product.refresh_from_db()
+        wholesale = WholesalePrice.objects.get(
+            product=self.product,
+            price_list=WHOLESALE_PRICE_LIST,
+        )
+
+        self.assertEqual(result, {"products": 1, "categories": 1})
+        self.assertEqual(self.product.google_sheet_id, 501)
+        self.assertEqual(self.product.name, "Producto actualizado")
+        self.assertEqual(self.product.category.name, "Categoría nueva")
+        self.assertEqual(self.product.price, Decimal("10000"))
+        self.assertEqual(self.product.price_250g, Decimal("2500"))
+        self.assertEqual(self.product.current_unit_cost, Decimal("6000"))
+        self.assertEqual(wholesale.price, Decimal("9500"))
+        self.assertEqual(wholesale.price_250g, Decimal("2500"))
+        self.assertEqual(wholesale.price_5kg, Decimal("9000"))
+        self.assertEqual(wholesale.price_10kg, Decimal("8500"))
+        self.assertEqual(wholesale.closed_price, Decimal("7500"))
+        self.assertEqual(wholesale.closed_format, "5k")
+        self.old_category.refresh_from_db()
+        self.assertFalse(self.old_category.is_active)
+
+    def test_invalid_source_rows_do_not_get_silently_imported(self):
+        invalid_csv = self.CSV_CONTENT.replace("2.500,5.000,10.000", "bad,5.000,10.000")
+
+        with self.assertRaises(GoogleSheetImportError):
+            parse_google_sheet_csv(invalid_csv)
+
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.name, "Producto anterior")
+
+    @patch("catalog.google_sheets.fetch_google_sheet_csv", return_value=CSV_CONTENT)
+    def test_refresh_is_throttled_to_the_configured_interval(self, fetch_sheet):
+        cache.clear()
+        with self.settings(
+            GOOGLE_SHEETS_CATALOG_ID="spreadsheet-id",
+            GOOGLE_SHEETS_CATALOG_REFRESH_SECONDS=60,
+        ):
+            self.assertTrue(sync_catalog_from_google_sheet())
+            self.assertFalse(sync_catalog_from_google_sheet())
+
+        self.assertEqual(fetch_sheet.call_count, 1)

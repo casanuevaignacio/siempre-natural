@@ -13,11 +13,14 @@ import type {
 const apiBase = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api")
   .replace(/\/+$/, "");
 
+export const CATALOG_REFRESH_INTERVAL_MS = 60_000;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${apiBase}${path}`, {
       ...init,
+      cache: init?.cache ?? "no-store",
       credentials: "include",
       headers: {
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
