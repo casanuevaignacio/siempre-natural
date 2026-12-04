@@ -222,6 +222,51 @@ Set-Location ..\frontend
 npm run build
 ```
 
+## Despliegue con Cloudflare Pages y backend en Render
+
+Cloudflare Pages publica el frontend React y su Function
+`frontend/functions/api/[[path]].ts` reenvía `/api/*` al backend Django. El
+frontend y la API quedan bajo el mismo origen, lo que permite usar las sesiones
+y la protección CSRF de la aplicación sin depender de cookies de terceros.
+Django, PostgreSQL, el Admin y el envío de correos siguen ejecutándose en Render;
+este despliegue no migra el backend a Cloudflare.
+
+Primero publica el backend con el blueprint de Render de la sección siguiente.
+Luego, en Cloudflare, crea un proyecto **Workers & Pages → Create → Pages →
+Connect to Git** y configura:
+
+- **Root directory:** `frontend`
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **Build variable `NODE_VERSION`:** `22`
+- **Build variable `VITE_API_URL`:** `/api`
+- **Runtime variable `BACKEND_ORIGIN`:** origen HTTPS del servicio Render, por
+  ejemplo `https://siempre-natural-store.onrender.com` (sin `/api`).
+
+Configura `BACKEND_ORIGIN` como variable del entorno de producción de Pages
+(y también de Preview si vas a probar despliegues de preview). No es un secreto,
+pero debe apuntar únicamente a tu servicio Django. La Function reenvía solo las
+rutas `/api/*`; el Admin permanece en `https://<servicio-render>.onrender.com/admin/`.
+Pages sirve las rutas del frontend React automáticamente.
+
+Después del primer despliegue de Pages, copia su origen público
+`https://<proyecto>.pages.dev` y agrégalo en las variables del servicio web de
+Render:
+
+- `DJANGO_CORS_ALLOWED_ORIGINS=https://<proyecto>.pages.dev`
+- `DJANGO_CSRF_TRUSTED_ORIGINS=https://<proyecto>.pages.dev`
+- `FRONTEND_BASE_URL=https://<proyecto>.pages.dev`
+
+Si conectas un dominio propio a Pages, usa ese origen en las tres variables y
+en los enlaces de verificación y recuperación por correo. Guarda los cambios y
+despliega nuevamente Render. En Pages, comprueba que `BACKEND_ORIGIN` use el
+origen HTTPS correcto de Render y vuelve a desplegar si cambiaste variables.
+
+Con el despliegue listo, verifica la portada, el catálogo, el registro de un
+pedido de prueba y el inicio de sesión de clientes/mayoristas. El plan gratuito
+de Render puede suspender el backend cuando no recibe tráfico y su base de
+datos gratuita es temporal; revisa sus límites antes de aceptar pedidos reales.
+
 ## Despliegue público en Render
 
 El archivo `render.yaml` crea un servicio Docker con frontend React y backend
