@@ -350,6 +350,8 @@ class PublicCatalogApiTests(TestCase):
             name="Disponible",
             slug="disponible",
             price=Decimal("1000"),
+            price_100g=Decimal("100"),
+            price_500g=Decimal("500"),
             is_active=True,
             is_available=True,
         )
@@ -373,7 +375,9 @@ class PublicCatalogApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["name"], "Disponible")
+        self.assertEqual(response.data["price_100g"], "100")
         self.assertIsNone(response.data["price_250g"])
+        self.assertEqual(response.data["price_500g"], "500")
         self.assertNotIn("current_unit_cost", response.data)
 
     def test_wholesale_only_product_is_not_public(self):
@@ -735,7 +739,9 @@ class GoogleSheetCatalogSyncTests(TestCase):
         self.assertEqual(self.product.name, "Producto actualizado")
         self.assertEqual(self.product.category.name, "Categoría nueva")
         self.assertEqual(self.product.price, Decimal("10000"))
+        self.assertEqual(self.product.price_100g, Decimal("1000"))
         self.assertEqual(self.product.price_250g, Decimal("2500"))
+        self.assertEqual(self.product.price_500g, Decimal("5000"))
         self.assertEqual(self.product.current_unit_cost, Decimal("6000"))
         self.assertEqual(wholesale.price, Decimal("9500"))
         self.assertEqual(wholesale.price_250g, Decimal("2500"))

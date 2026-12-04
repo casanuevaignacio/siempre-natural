@@ -64,8 +64,24 @@ class Product(models.Model):
         null=True,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
+    price_100g = models.DecimalField(
+        "precio desde 100 g",
+        max_digits=12,
+        decimal_places=0,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
     price_250g = models.DecimalField(
         "precio desde 250 g",
+        max_digits=12,
+        decimal_places=0,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    price_500g = models.DecimalField(
+        "precio desde 500 g",
         max_digits=12,
         decimal_places=0,
         blank=True,

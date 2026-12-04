@@ -56,6 +56,17 @@ const productImages: Record<string, string> = {
   "tomates-deshidratados": "/images/products/tomate-deshidratado.jpg",
 };
 
+type RetailPriceOption = { label: string; grams: number; price: string };
+
+function retailPriceOptions(product: Product): RetailPriceOption[] {
+  return [
+    { label: "1 kg", grams: 1000, price: product.price },
+    { label: "100 g", grams: 100, price: product.price_100g ?? "" },
+    { label: "250 g", grams: 250, price: product.price_250g ?? "" },
+    { label: "500 g", grams: 500, price: product.price_500g ?? "" },
+  ].filter((option) => Boolean(option.price));
+}
+
 export function ProductCard({ product }: { product: Product }) {
   const { add } = useCart();
   const [quantity, setQuantity] = useState("");
@@ -64,6 +75,7 @@ export function ProductCard({ product }: { product: Product }) {
   const quantityNumber = Number(quantity);
   const minimum = minimumQuantity(product);
   const weightedProduct = product.sale_unit === "kg";
+  const pricesByFormat = weightedProduct ? retailPriceOptions(product) : [];
   const orderQuantity = weightedProduct
     ? quantityMode === "amount"
       ? gramsForAmount(product, quantityNumber)
@@ -133,18 +145,15 @@ export function ProductCard({ product }: { product: Product }) {
       <div className="product-copy">
         <h3>{product.name}</h3>
         <p>{product.description || "Producto disponible en el catálogo."}</p>
-        <strong className="product-price">
-          {product.sale_unit === "kg" && product.price_250g ? (
+        <strong className={weightedProduct ? "product-price product-price-main" : "product-price"}>
+          {weightedProduct ? (
             <>
-              Desde {formatCLP(product.price_250g)} <small>/ 250 g</small>
-              <small> · {formatCLP(product.price)} / kg</small>
+              {formatCLP(product.price)} <small>por kg</small>
             </>
           ) : (
             <>
-              Desde {formatCLP(product.price)}{" "}
-              <small>
-                /{product.sale_unit === "kg" ? "kg" : product.package_label || "unidad"}
-              </small>
+              {formatCLP(product.price)}{" "}
+              <small>por {product.package_label || "unidad"}</small>
             </>
           )}
         </strong>
@@ -169,12 +178,8 @@ export function ProductCard({ product }: { product: Product }) {
           </div>
         )}
         {weightedProduct && quantityMode === "grams" && (
-          <div className="quick-quantities" aria-label="Cantidades rápidas">
-            {[
-              { label: "100 g", grams: 100 },
-              { label: "500 g", grams: 500 },
-              { label: "1 kg", grams: 1000 },
-            ].map(({ label, grams }) => (
+          <div className="quick-quantities" aria-label={`Precios por formato para ${product.name}`}>
+            {pricesByFormat.map(({ label, grams, price }) => (
               <button
                 aria-pressed={quantity === String(grams)}
                 className={quantity === String(grams) ? "is-selected" : ""}
@@ -182,7 +187,7 @@ export function ProductCard({ product }: { product: Product }) {
                 onClick={() => chooseQuickQuantity(grams)}
                 type="button"
               >
-                {label}
+                {label} · {formatCLP(price)}
               </button>
             ))}
           </div>

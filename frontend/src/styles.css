@@ -130,6 +130,7 @@ h1, h2, h3, p { margin-top: 0; }
 .product-copy > p { min-height: 38px; margin-bottom: 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .product-price { display: block; color: var(--green-dark); font-size: 16px; }
 .product-price small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.product-price-main { font-size: 24px; }
 .product-action { display: flex; gap: 8px; margin-top: 16px; }
 .product-action input, .cart-item input { width: 105px; min-height: 40px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; }
 .quantity-mode, .quick-quantities { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }

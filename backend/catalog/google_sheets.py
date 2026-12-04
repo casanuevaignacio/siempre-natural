@@ -25,7 +25,9 @@ SHEET_HEADERS = {
     "product": ("producto",),
     "category": ("categoria",),
     "sale_unit": ("unidad de venta",),
+    "price_100g": ("precio minorista 100 g",),
     "price_250g": ("minorista venta 250 g",),
+    "price_500g": ("precio minorista desde 500g",),
     "price": ("precio kilo minorista",),
     "wholesale_price": (
         "precio mayorista desde 1 kilo clp)",
@@ -178,7 +180,9 @@ def parse_google_sheet_csv(content):
                 row_number,
             )
             for field, column, label in (
+                ("price_100g", "price_100g", "El precio minorista desde 100 g"),
                 ("price_250g", "price_250g", "El precio minorista desde 250 g"),
+                ("price_500g", "price_500g", "El precio minorista desde 500 g"),
                 ("price", "price", "El precio minorista por kilo"),
                 ("wholesale_price", "wholesale_price", "El precio mayorista por kilo"),
                 (
@@ -224,7 +228,9 @@ def parse_google_sheet_csv(content):
                 "sale_unit": sale_unit,
                 "package_label": "",
                 "price": prices["price"],
+                "price_100g": prices["price_100g"],
                 "price_250g": prices["price_250g"],
+                "price_500g": prices["price_500g"],
                 "current_unit_cost": cost,
                 "wholesale_price": prices["wholesale_price"],
                 "wholesale_price_250g": prices["wholesale_price_250g"],
@@ -330,7 +336,9 @@ def import_google_sheet_csv(content):
             else ""
         )
         product.price = row["price"]
+        product.price_100g = row["price_100g"]
         product.price_250g = row["price_250g"]
+        product.price_500g = row["price_500g"]
         product.current_unit_cost = row["current_unit_cost"]
         product.is_active = bool(product.price)
         product.is_available = bool(product.price)

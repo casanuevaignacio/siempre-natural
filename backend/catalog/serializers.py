@@ -25,7 +25,9 @@ class ProductSerializer(serializers.ModelSerializer):
             "category",
             "image_url",
             "price",
+            "price_100g",
             "price_250g",
+            "price_500g",
             "sale_unit",
             "package_label",
         )

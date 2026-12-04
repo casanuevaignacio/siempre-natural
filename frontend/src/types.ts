@@ -15,7 +15,9 @@ export interface Product {
   category: Category;
   image_url: string | null;
   price: string;
+  price_100g: string | null;
   price_250g: string | null;
+  price_500g: string | null;
   sale_unit: SaleUnit;
   package_label: string;
 }
