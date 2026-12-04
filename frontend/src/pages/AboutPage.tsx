@@ -99,6 +99,14 @@ export function AboutPage() {
         </div>
       </section>
 
+      <figure className="container about-intro-image">
+        <img
+          src={publicAsset("/images/quienes-somos-tienda.png")}
+          alt="Ilustración de una tienda de alimentos a granel y sus valores de salud, cuidado ambiental, vida activa y comunidad."
+          loading="lazy"
+        />
+      </figure>
+
       <section className="about-story-section">
         <div className="container about-story">
           <figure className="about-story-visual">

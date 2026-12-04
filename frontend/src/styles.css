@@ -798,6 +798,15 @@ body {
 }
 
 .about-page { padding-top: 34px; }
+.about-intro-image {
+  margin: clamp(24px, 4vw, 48px) auto clamp(56px, 8vw, 92px);
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.92);
+  border-radius: 28px;
+  background: #e8ddb9;
+  box-shadow: 0 24px 58px -40px rgba(31,75,49,.46);
+}
+.about-intro-image img { display: block; width: 100%; height: auto; }
 .about-hero {
   position: relative;
   display: grid;
