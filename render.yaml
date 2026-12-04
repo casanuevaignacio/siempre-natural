@@ -39,6 +39,8 @@ services:
         sync: false
       - key: WHATSAPP_BUSINESS_NUMBER
         sync: false
+      - key: STORE_CONTACT_EMAIL
+        sync: false
       - key: GOOGLE_SHEETS_CATALOG_ID
         value: 1bUf9-nnoKYemN-frBmBK2erUiZYVlbH3a2TqzbpFEYc
       - key: GOOGLE_SHEETS_CATALOG_GID

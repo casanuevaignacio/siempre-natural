@@ -111,7 +111,7 @@ def parse_google_sheet_csv(content):
         column_names[field] = match
 
     rows = []
-    seen_ids = set()
+    seen_ids = {}
     seen_slugs = set()
     for row_number, row in enumerate(reader, start=2):
         product_name = (row.get(column_names["product"]) or "").strip()
@@ -150,13 +150,14 @@ def parse_google_sheet_csv(content):
             )
         if google_sheet_id in seen_ids:
             raise GoogleSheetImportError(
-                f"El ID de producto está repetido en la fila {row_number}."
+                f"El ID de producto {google_sheet_id} está repetido en las filas "
+                f"{seen_ids[google_sheet_id]} y {row_number}."
             )
         if product_slug in seen_slugs:
             raise GoogleSheetImportError(
                 f"El identificador del producto está repetido en la fila {row_number}."
             )
-        seen_ids.add(google_sheet_id)
+        seen_ids[google_sheet_id] = row_number
         seen_slugs.add(product_slug)
 
         raw_unit = (row.get(column_names["sale_unit"]) or "").strip().casefold()
@@ -432,7 +433,6 @@ def sync_catalog_from_google_sheet():
     if not cache.add(lock_key, True, timeout=60):
         return False
 
-    cache.set(cache_key, True, timeout=interval)
     try:
         result = import_google_sheet_csv(fetch_google_sheet_csv(sheet_id))
     except (
@@ -442,6 +442,7 @@ def sync_catalog_from_google_sheet():
         TimeoutError,
         urllib.error.URLError,
     ):
+        cache.set(cache_key, True, timeout=min(interval, 30))
         logger.exception(
             "No se pudo sincronizar el catálogo desde Google Sheets; "
             "se conservan los últimos datos cargados."
@@ -450,6 +451,7 @@ def sync_catalog_from_google_sheet():
     finally:
         cache.delete(lock_key)
 
+    cache.set(cache_key, True, timeout=interval)
     logger.info(
         "Catálogo sincronizado desde Google Sheets: %s productos y %s categorías.",
         result["products"],

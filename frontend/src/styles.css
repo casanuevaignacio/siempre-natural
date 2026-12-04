@@ -199,6 +199,13 @@ h1, h2, h3, p { margin-top: 0; }
 .confirmation-summary span { color: var(--muted); font-size: 12px; }
 .confirmation-summary strong { max-width: 250px; overflow-wrap: anywhere; color: var(--green-dark); font-size: 14px; }
 .confirmation-link { display: block; margin-top: 24px; }
+.confirmation-alternatives { margin-top: 30px; padding: 22px; border: 1px solid var(--line); border-radius: 8px; background: #f7f8f2; }
+.confirmation-alternatives h2 { margin-bottom: 8px; color: var(--green-dark); font: 500 23px Georgia,serif; }
+.confirmation-alternatives > p { margin-bottom: 16px; }
+.confirmation-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.confirmation-copy-details { margin-top: 16px; text-align: left; }
+.confirmation-copy-details summary { cursor: pointer; color: var(--green-dark); font-weight: 600; }
+.confirmation-copy-details textarea { width: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--green-dark); font: inherit; }
 
 .site-footer { min-height: 74px; border-top: 1px solid var(--line); background: #f7f6f0; }
 .footer-inner { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: #747a6e; font-size: 12px; }

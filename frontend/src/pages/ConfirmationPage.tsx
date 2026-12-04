@@ -5,6 +5,9 @@ import type { CreatedOrder, StoreConfig } from "../types";
 
 interface StoredOrder extends CreatedOrder {
   whatsappMessage: string;
+  whatsappUrl?: string;
+  whatsappError?: string;
+  whatsappOpened?: boolean;
   lines: Array<{ name: string; quantity: number; unit: string }>;
   deliveryMode: "pickup" | "shipping";
 }
@@ -23,6 +26,7 @@ export function ConfirmationPage() {
   const location = useLocation();
   const [store, setStore] = useState(defaultStore);
   const [configError, setConfigError] = useState("");
+  const [copyFeedback, setCopyFeedback] = useState("");
   const order = useMemo<StoredOrder | null>(() => {
     const state = location.state as StoredOrder | null;
     return state?.id === orderId ? state : null;
@@ -36,9 +40,26 @@ export function ConfirmationPage() {
       );
   }, []);
 
-  const whatsappUrl = order && store.whatsapp_number
+  const whatsappUrl = order?.whatsappUrl || (order && store.whatsapp_number
     ? `https://wa.me/${store.whatsapp_number}?text=${encodeURIComponent(order.whatsappMessage)}`
+    : "");
+  const emailUrl = order && store.contact_email
+    ? `mailto:${store.contact_email}?subject=${encodeURIComponent(
+        `Pedido ${order.id} - ${store.name}`,
+      )}&body=${encodeURIComponent(order.whatsappMessage)}`
     : "";
+
+  async function copyOrderDetails() {
+    if (!order) return;
+    try {
+      await navigator.clipboard.writeText(order.whatsappMessage);
+      setCopyFeedback("Detalle copiado. Pégalo en un correo o mensaje.");
+    } catch {
+      setCopyFeedback(
+        "No se pudo copiar automáticamente. Abre «Ver detalle» y cópialo manualmente.",
+      );
+    }
+  }
 
   return (
     <main className="page-main">
@@ -56,18 +77,46 @@ export function ConfirmationPage() {
         ) : (
           <p className="form-hint">Identificador del pedido: {orderId}. Los datos del pedido no se exponen en este enlace.</p>
         )}
-        {order && (
-          <p className={order.email_notification_sent ? "notice notice-info" : "notice notice-error"}>
-            {order.email_notification_sent
-              ? "La tienda recibió un aviso por correo. Espera su confirmación antes de transferir."
-              : "El pedido quedó guardado, pero no se pudo enviar el aviso por correo a la tienda. Escríbele por WhatsApp para confirmar."}
+        {order?.whatsappOpened && (
+          <p className="notice notice-info">
+            WhatsApp se abrió con el detalle del pedido. Presiona Enviar en
+            WhatsApp para avisar a la tienda.
           </p>
         )}
         {order && whatsappUrl ? (
-          <a className="button" href={whatsappUrl} rel="noreferrer" target="_blank">Continuar por WhatsApp <span aria-hidden="true">↗</span></a>
+          <a className="button" href={whatsappUrl} rel="noreferrer" target="_blank">
+            {order.whatsappOpened ? "Abrir WhatsApp nuevamente" : "Enviar pedido por WhatsApp"}
+            <span aria-hidden="true"> ↗</span>
+          </a>
         ) : order ? (
-          <p className="notice notice-info">{configError || "El número comercial de WhatsApp aún no está configurado."} Tu pedido ya está registrado y disponible para la tienda.</p>
+          <p className="notice notice-info">
+            {order.whatsappError || configError || "El número comercial de WhatsApp aún no está configurado."}
+            {" "}Tu pedido ya está registrado y disponible para la tienda.
+          </p>
         ) : null}
+        {order && (
+          <section className="confirmation-alternatives">
+            <h2>¿No puedes usar WhatsApp?</h2>
+            <p>Envía el detalle por correo o cópialo para compartirlo por otro medio.</p>
+            <div className="confirmation-actions">
+              {emailUrl ? (
+                <a className="button" href={emailUrl}>Enviar pedido por correo</a>
+              ) : (
+                <p className="form-hint">
+                  El correo de contacto de la tienda no está configurado.
+                </p>
+              )}
+              <button className="button button-small" onClick={copyOrderDetails} type="button">
+                Copiar detalle del pedido
+              </button>
+            </div>
+            {copyFeedback && <p className="form-hint" role="status">{copyFeedback}</p>}
+            <details className="confirmation-copy-details">
+              <summary>Ver detalle para copiar manualmente</summary>
+              <textarea aria-label="Detalle del pedido" readOnly rows={8} value={order.whatsappMessage} />
+            </details>
+          </section>
+        )}
         <Link className="text-link confirmation-link" to="/catalogo">Volver al catálogo</Link>
       </section>
     </main>

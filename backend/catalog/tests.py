@@ -780,6 +780,19 @@ class GoogleSheetCatalogSyncTests(TestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.name, "Producto anterior")
 
+    def test_duplicate_product_id_reports_both_rows(self):
+        duplicate_row = (
+            "501,producto-segundo,Producto segundo,Categoría nueva,Kilogramo,"
+            ",,,,,,,,,,,\n"
+        )
+        duplicate_csv = self.CSV_CONTENT + duplicate_row
+
+        with self.assertRaisesMessage(
+            GoogleSheetImportError,
+            "El ID de producto 501 está repetido en las filas 2 y 4.",
+        ):
+            parse_google_sheet_csv(duplicate_csv)
+
     @patch("catalog.google_sheets.fetch_google_sheet_csv", return_value=CSV_CONTENT)
     def test_refresh_is_throttled_to_the_configured_interval(self, fetch_sheet):
         cache.clear()
@@ -791,3 +804,22 @@ class GoogleSheetCatalogSyncTests(TestCase):
             self.assertFalse(sync_catalog_from_google_sheet())
 
         self.assertEqual(fetch_sheet.call_count, 1)
+
+    @patch(
+        "catalog.google_sheets.fetch_google_sheet_csv",
+        side_effect=[OSError("temporal"), CSV_CONTENT],
+    )
+    def test_failed_refresh_uses_shorter_cooldown_and_can_retry(self, fetch_sheet):
+        cache.clear()
+        cache_key = "google-sheet-catalog-sync:spreadsheet-id"
+        with self.settings(
+            GOOGLE_SHEETS_CATALOG_ID="spreadsheet-id",
+            GOOGLE_SHEETS_CATALOG_REFRESH_SECONDS=60,
+        ):
+            self.assertFalse(sync_catalog_from_google_sheet())
+            self.assertTrue(cache.get(cache_key))
+            self.assertFalse(sync_catalog_from_google_sheet())
+            cache.delete(cache_key)
+            self.assertTrue(sync_catalog_from_google_sheet())
+
+        self.assertEqual(fetch_sheet.call_count, 2)

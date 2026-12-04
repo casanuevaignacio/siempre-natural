@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   createOrder,
   fetchCustomerSession,
+  fetchStoreConfig,
   formatCLP,
   minimumQuantity,
   productSubtotal,
@@ -75,26 +76,65 @@ export function CartPage() {
           : { product_id: product.id, quantity_units: quantity },
       ),
     };
+    const whatsappWindow = window.open("about:blank", "_blank");
     try {
       const order = await createOrder(payload);
       const message = [
-        `Hola, registré el pedido ${order.id}.`,
+        `Hola, registré el pedido ${order.id} en Siempre Natural:`,
+        "",
+        `Cliente: ${form.customer_name.trim()}`,
+        `Teléfono: ${form.customer_phone.trim()}`,
+        form.customer_email.trim() ? `Correo: ${form.customer_email.trim()}` : "",
+        "",
         ...lines.map(({ product, quantity }) =>
-          `• ${product.name}: ${quantity} ${product.sale_unit === "kg" ? "g" : "un."}`,
+          `- ${quantity} ${product.sale_unit === "kg" ? "g" : "un."} x ${product.name}`,
         ),
-        `Total informado: ${formatCLP(order.total)}`,
-        `Entrega: ${deliveryMode === "pickup" ? "retiro" : "despacho"}`,
+        "",
+        `Total estimado: ${formatCLP(order.total)}`,
+        `Entrega: ${
+          deliveryMode === "pickup"
+            ? "Retiro"
+            : `Despacho: ${form.delivery_address.trim()}`
+        }`,
         `Empaque: ${order.packaging_preference}`,
+        form.notes.trim() ? `Indicaciones: ${form.notes.trim()}` : "",
       ].join("\n");
+      let whatsappUrl = "";
+      let whatsappError = "";
+      let whatsappOpened = false;
+      try {
+        const store = await fetchStoreConfig();
+        const number = store.whatsapp_number.replace(/\D/g, "");
+        if (number) {
+          whatsappUrl = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+          if (whatsappWindow) {
+            whatsappWindow.opener = null;
+            whatsappWindow.location.href = whatsappUrl;
+            whatsappOpened = true;
+          }
+        } else {
+          whatsappError = "El número comercial de WhatsApp aún no está configurado.";
+        }
+      } catch (cause) {
+        whatsappError =
+          cause instanceof Error
+            ? cause.message
+            : "No se pudo consultar la configuración de WhatsApp.";
+      }
+      if (!whatsappOpened) whatsappWindow?.close();
       const storedOrder = {
         ...order,
         whatsappMessage: message,
+        whatsappUrl,
+        whatsappError,
+        whatsappOpened,
         lines: lines.map(({ product, quantity }) => ({ name: product.name, quantity, unit: product.sale_unit })),
         deliveryMode,
       };
       clear();
       navigate(`/confirmacion/${order.id}`, { state: storedOrder });
     } catch (cause) {
+      whatsappWindow?.close();
       setError(cause instanceof Error ? cause.message : "No fue posible registrar el pedido.");
     } finally {
       setBusy(false);
